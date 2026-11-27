@@ -48,6 +48,28 @@ test('a short shared prefix releases as soon as the actual answer differs', () =
   assert.equal(guard.removedSentences, 0);
 });
 
+test('reworded greetings and repeated clauses preserve new text across every split', () => {
+  for (const [spokenText, text, expected] of [
+    ['Halo juga!', 'Halo, kamu! Lagi apa nih?', 'Lagi apa nih?'],
+    ['Halo juga!', 'Halo, kamu lagi sibuk apa?', 'kamu lagi sibuk apa?'],
+    ['Lagi santai aja nih, kamu gimana?', 'Aku lagi santai aja nih, mikirin kamu.', 'mikirin kamu.'],
+    ['Aku lagi santai aja nih.', 'Lagi santai aja nih. Kamu sendiri gimana?', 'Kamu sendiri gimana?'],
+  ]) {
+    for (let offset = 0; offset <= text.length; offset++) {
+      const guard = new ReplyContinuationGuard({ spokenText });
+      const output = collect(guard, [delta(text.slice(0, offset)), delta(text.slice(offset))]);
+      assert.equal(display(output), expected, `display split ${offset}: ${text}`);
+      assert.equal(speech(output), expected, `speech split ${offset}: ${text}`);
+    }
+  }
+});
+
+test('a short shared clause keeps the full new sentence', () => {
+  const guard = new ReplyContinuationGuard({ spokenText: 'Aku dengar, kamu mau cerita.' });
+  const next = 'Aku dengar, hujan di luar sudah reda.';
+  assert.equal(display(collect(guard, [delta(next)])), next);
+});
+
 test('all repeated leading sentences are removed but later intentional repetition survives', () => {
   const guard = new ReplyContinuationGuard({ spokenText: 'Aku dengar.' });
   const output = collect(guard, [delta('Aku dengar. Aku dengar! Kita pelan-pelan dulu. Aku dengar.')]);

@@ -12,13 +12,11 @@ Substantive answers use `llm` for a deeper continuation, with the actual surface
 text supplied as context to avoid repeating it. Surface failure falls back to
 one deeper request; a deeper failure preserves a surface response already sent.
 
-A streaming continuation guard removes repeated leading sentences before text
-splits into chat and TTS. Matching ignores case, whitespace and punctuation,
-with a narrow greeting exception for 'Halo juga, sayang.' following 'Halo,
-sayang.' It stops filtering at the first distinct sentence, so later intentional
-repetition remains. If deep output only repeats the surface, the turn keeps that
-surface response without another request or an empty second bubble. The original
-user message remains unchanged; the guard does not require assistant prefill.
+A streaming continuation guard checks the opening before it reaches chat and
+TTS. It recognizes repeated sentences, short greeting variants, and shared
+leading clauses with an added or omitted first-person pronoun. It keeps any new
+thought that follows the repeated clause and stops filtering at the first new
+thought. A wholly repeated continuation leaves just the surface response.
 
 The two stages stream into separate chat bubbles. They share one turn ID, speech
 ID and sanitized assistant history entry. HTTP chat retains its existing

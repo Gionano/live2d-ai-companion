@@ -67,6 +67,8 @@ test('a thoughtful answer continues the actual surface text in a separate part',
 
 for (const [reaction, repeated, continuation] of [
   ['Halo, sayang.', 'Halo juga, sayang.', 'Kamu sudah pulang?'],
+  ['Halo juga!', 'Halo, kamu!', 'Lagi apa nih?'],
+  ['Lagi santai aja nih, kamu gimana?', 'Aku lagi santai aja nih,', 'mikirin kamu.'],
   ['Ya gitu doang?', 'Ya gitu doang?', 'Hari ini ngapain aja?'],
   ['Ya ampun, ditanya balik lagi deh.', 'Ya ampun, ditanya balik lagi deh.', 'Kamu tuh ya, aku jadi bingung.'],
 ]) {

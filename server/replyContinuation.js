@@ -1,6 +1,9 @@
 const WORDS = /[\p{L}\p{N}]+/gu;
 const ENDERS = '.!?…\n';
-const GREETINGS = new Set(['halo', 'hai', 'hei', 'hi', 'hello']);
+const GREETINGS = new Set(['halo', 'hai', 'hei', 'hi', 'hello', 'hey']);
+const GREETING_ENDINGS = ['', 'juga', 'kamu', 'juga kamu', 'sayang', 'juga sayang', 'there'];
+const FIRST_PERSON = ['aku', 'saya', 'gue', 'gua'];
+const CLAUSE_BREAK = /[,;—–](?=\s|$)/gu;
 const METADATA = new Set(['segment_start', 'segment_end', 'emotion', 'speechEmotion', 'register']);
 
 const words = text => String(text ?? '').normalize('NFKC').toLowerCase().match(WORDS) ?? [];
@@ -15,6 +18,14 @@ function sentenceEnd(text, final) {
     if (text[end] === undefined ? final : /\s/.test(text[end])) return end;
   }
   return final && text.trim() ? text.length : null;
+}
+
+function addClauseVariants(targets, tokens) {
+  const clause = FIRST_PERSON.includes(tokens[0]) ? tokens.slice(1) : tokens;
+  if (clause.length < 4) return;
+  const phrase = clause.join(' ');
+  targets.add(phrase);
+  for (const subject of FIRST_PERSON) targets.add(`${subject} ${phrase}`);
 }
 
 // Sanitized speech differs from display only by supported inline tags and a
@@ -41,10 +52,18 @@ function trimSpeechPrefix(speech, display, count) {
 export class ReplyContinuationGuard {
   constructor({ spokenText = '', maxPendingChars = 4096 } = {}) {
     const reference = words(spokenText);
-    this.targets = [reference.join(' ')];
+    this.targets = new Set([reference.join(' ')]);
     if (GREETINGS.has(reference[0]) && reference.length > 1) {
-      this.targets.push([reference[0], 'juga', ...reference.slice(1)].join(' '));
+      this.targets.add([reference[0], 'juga', ...reference.slice(1)].join(' '));
     }
+    if (GREETINGS.has(reference[0]) && GREETING_ENDINGS.includes(reference.slice(1).join(' '))) {
+      for (const greeting of GREETINGS) {
+        for (const ending of GREETING_ENDINGS) this.targets.add(ending ? `${greeting} ${ending}` : greeting);
+      }
+    }
+    addClauseVariants(this.targets, reference);
+    const openingClause = String(spokenText).split(CLAUSE_BREAK, 1)[0];
+    if (openingClause !== spokenText) addClauseVariants(this.targets, words(openingClause));
     this.active = reference.length > 0;
     this.maxPendingChars = Number.isSafeInteger(maxPendingChars) && maxPendingChars > 0 ? maxPendingChars : 4096;
     this.pending = [];
@@ -82,18 +101,20 @@ export class ReplyContinuationGuard {
       // An opening quotation can deliberately discuss the earlier response.
       if (/^\s*["'“‘«]/u.test(this.text)) return this.release();
       const end = sentenceEnd(this.text, final);
-      if (end !== null) {
-        const candidate = words(this.text.slice(0, end)).join(' ');
-        if (!this.targets.includes(candidate)) return this.release();
-        let cut = end;
-        while (cut < this.text.length && /\s/.test(this.text[cut])) cut++;
-        this.removePrefix(cut);
-        this.removedSentences++;
-        continue;
+      const opening = this.text.slice(0, end ?? this.text.length);
+      const candidate = words(opening).join(' ');
+      let cut = end !== null && this.targets.has(candidate) ? end : null;
+      if (cut === null) {
+        if (end === null && (!candidate || [...this.targets].some(target => target.startsWith(candidate)))) break;
+        // A distinct clause can follow a repeated opening within one sentence.
+        for (const separator of opening.matchAll(CLAUSE_BREAK)) {
+          if (this.targets.has(words(opening.slice(0, separator.index)).join(' '))) cut = separator.index + 1;
+        }
+        if (cut === null) return this.release();
       }
-      const candidate = words(this.text).join(' ');
-      if (candidate && !this.targets.some(target => target.startsWith(candidate))) return this.release();
-      break;
+      while (cut < this.text.length && /\s/.test(this.text[cut])) cut++;
+      this.removePrefix(cut);
+      this.removedSentences++;
     }
     return [];
   }

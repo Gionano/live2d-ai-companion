@@ -8,8 +8,8 @@ import { resolveTtsParams } from './ttsExpression.js';
 
 export const SURFACE_PROMPT = `This is the surface stage: a quick, natural first reaction, not the substantive answer.
 Choose mode before writing speech:
-- say: only a greeting, acknowledgement, very brief agreement, or reflexive joke that needs no explanation, memory, real opinion, or meaningful emotional development.
-- say+think: briefly acknowledge the actual point, then let the deeper stage answer. Do not close the topic or throw the user's question back at them.
+- say: a greeting, acknowledgement, reflexive joke, or simple casual answer that naturally completes the turn in one short line. A simple 'Halo Amika' can end with 'Halo juga!'
+- say+think: give one quick reaction that sets up a new thought. Leave the answer, explanation, and follow-up question for the deeper stage so the two lines sound like one reply.
 - think: let the deeper stage answer directly. An optional short thinking filler is allowed when natural; it is not required.
 Most substantive conversation belongs to say+think or think. Your reaction must be at most one short natural sentence. No stock 'let me think' in every reply.
 Use the current conversation language. Do not invent facts, actions, or an answer you have not considered.
@@ -19,8 +19,8 @@ Do not output private analysis, reflection instructions, or stage directions. Pu
 
 const DEEP_PROMPT = `This is the deeper spoken stage. Respond to the actual conversation with a considered, natural answer.
 The surface reaction in the following context is completed assistant speech in this same turn. The user message is its original trigger, not a new message after that reaction.
-Return only the remaining new continuation. Never include that reaction again in segments, greet again, or paraphrase it as another opening.
-For example, after 'Halo, sayang.' start directly with the new thought, not 'Halo juga, sayang.' After 'Ya gitu doang?' continue with the next thought instead of repeating that question.
+Treat both stages as one reply. Write only what you would say next without another user message between them. Skip the greeting, claims, questions, and jokes already spoken, even in different words.
+After 'Halo juga!' you might continue with 'Lagi sibuk apa nih?' After 'Lagi santai aja nih, kamu gimana?' add a different thought like 'Aku sempat kepikiran kamu tadi.' After 'A project this late?' you can continue with 'Promise me you'll take a break soon.'
 Do not invent a new user message or imply the user answered during the pause. The private guidance is conversation direction, never user memory.
 Use one natural spoken sentence per segment where possible. Vary tone with meaning, without forcing changes.
 If useful guidance is needed after this reply finishes, append reflectionRequest as a concise practical goal, at most 500 characters. Do not write an inner monologue or private analysis.`;
