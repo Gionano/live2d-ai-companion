@@ -251,6 +251,28 @@ test('selfie settings expose capability and auto-close only to same-origin local
   assert.equal(isLocalImageRequest({ socket: { remoteAddress: '192.168.1.50' }, headers: {} }), false);
 });
 
+test('Electron forwards PCM support and accepts a new renderer after disconnect', { timeout: 5000 }, async t => {
+  const backend = await createBackend(t);
+  const { server, url } = await startProductionStaticServer(backend.directory, { backendUrl: backend.baseUrl, logger: quietLogger });
+  t.after(() => closeServer(server));
+  const incoming = once(backend.wss, 'connection');
+  const client = new WebSocket(`${url.replace(/^http/, 'ws')}/ws?pcmPlayback=1`);
+  t.after(() => client.terminate());
+  const opened = once(client, 'open');
+  const [peer, request] = await incoming;
+  await opened;
+  assert.equal(new URL(request.url, url).searchParams.get('pcmPlayback'), '1');
+
+  const closed = once(peer, 'close');
+  client.close();
+  await closed;
+  const incomingAgain = once(backend.wss, 'connection');
+  const next = await connect(t, url);
+  const [nextPeer] = await incomingAgain;
+  nextPeer.send(JSON.stringify({ type: 'test_reconnected' }));
+  await next.waitFor('test_reconnected');
+});
+
 for (const frontend of ['Vite dev', 'Electron production']) {
   test(`${frontend} proxies the genuine WS image URL and preserves image access policy`, async (t) => {
     const backend = await createBackend(t);

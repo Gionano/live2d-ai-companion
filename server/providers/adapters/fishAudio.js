@@ -8,6 +8,7 @@ import { prepareTtsText, resolveTtsParams } from '../../ttsExpression.js';
 import { FISH_EMOTION_NAMES } from '../../fishEmotionTags.js';
 
 export const capabilities = { llm: false, images: false, jsonMode: false, stt: false, tts: true };
+const PCM_SAMPLE_RATE = 44100;
 export function withFishEmotion(text, emotion = 'neutral') {
   return prepareTtsText(text, emotion);
 }
@@ -43,7 +44,8 @@ export class FishAudio extends Adapter {
       catch { throw new ProviderError('BAD_REQUEST', this.context); }
       const key = credentials.apiKey;
       const params = resolveTtsParams(this.params, request);
-      const format = params.format ?? 'mp3';
+      const progressivePlayback = request.progressivePlayback === true;
+      const format = progressivePlayback ? 'pcm' : params.format ?? 'mp3';
       const voice = resolveFishVoiceId(params.voice);
       if (!Number.isFinite(params.temperature) || params.temperature < 0 || params.temperature > 2
         || !Number.isFinite(params.topP) || params.topP <= 0 || params.topP > 1
@@ -59,7 +61,8 @@ export class FishAudio extends Adapter {
         request.sentenceIndex ?? 0, request.tag, speechEmotion);
       if (!finalText) return;
       const startRequest = { text: '', reference_id: voice, format, latency: params.latency,
-        temperature: params.temperature, top_p: params.topP, prosody: params.prosody };
+        temperature: params.temperature, top_p: params.topP, prosody: params.prosody,
+        ...(progressivePlayback && { sample_rate: PCM_SAMPLE_RATE }) };
       const ws = new WebSocket(endpoint.url, { followRedirects: false, headers: { ...this.profile.extraHeaders, ...credentials.headers,
         ...(key && { Authorization: `Bearer ${key}` }), model: this.model } });
       const queue = [];
@@ -104,7 +107,8 @@ export class FishAudio extends Adapter {
         let message;
         try { message = decode(data); } catch { fail(new ProviderError('BAD_RESPONSE', this.context)); return; }
         if (message?.event === 'audio' && message.audio instanceof Uint8Array) {
-          queue.push({ type: 'audio', data: Buffer.from(message.audio), format });
+          queue.push({ type: 'audio', data: Buffer.from(message.audio), format,
+            ...(progressivePlayback && { sampleRate: PCM_SAMPLE_RATE }) });
           notify();
         } else if (message?.event === 'finish') {
           if (message.reason === 'error') failure = new ProviderError('SERVER', this.context);

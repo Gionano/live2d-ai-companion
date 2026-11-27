@@ -1,4 +1,5 @@
 import { generateConversationReply } from './conversationCoordinator.js';
+import { getProviderRegistry } from './providers/registry.js';
 
 // Both ordinary and proactive turns share one ordered text/audio pipeline.
 export async function playConversationReply({ controller, socket, turnId, history, userMessage,
@@ -8,7 +9,9 @@ export async function playConversationReply({ controller, socket, turnId, histor
   let text = '';
   let emotion = 'netral';
   let reflectionRequest = null;
-  const result = await controller.play({ recipients: [socket], turnId, origin, memoryContext,
+  const tts = socket.pcmPlayback && (registry ?? getProviderRegistry()).getTts?.();
+  const progressivePlayback = tts?.profile?.adapter === 'fishAudio' && tts.params?.progressivePlayback === true;
+  const result = await controller.play({ recipients: [socket], turnId, origin, memoryContext, progressivePlayback,
     produce: async ({ say, emit, touch, signal }) => {
       let chain = Promise.resolve();
       try {

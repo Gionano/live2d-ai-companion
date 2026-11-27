@@ -166,6 +166,7 @@
   "tts.latencyNormal": "Normal",
   "tts.latencyBalanced": "Balanced",
   "tts.latencyLow": "Low",
+  "tts.progressivePlayback": "Start playback earlier",
   "tts.speed": "Speaking speed (1 = normal)",
   "tts.volume": "Volume adjustment (dB)",
   "tts.expression": "Emotion and sentence expression",

@@ -1,4 +1,4 @@
-const pauseSeconds = value => Math.max(0, Math.min(400, Number(value) || 0)) / 1000;
+export const pauseSeconds = value => Math.max(0, Math.min(400, Number(value) || 0)) / 1000;
 
 // Silent audio follows the same clock as speech, including its final pause.
 export function scheduleAudioBuffer(context, buffer, { destination, earliestStart = 0,
@@ -23,7 +23,7 @@ export function scheduleAudioBuffer(context, buffer, { destination, earliestStar
     for (const source of sources) { try { source.stop(); } catch {} }
     try { onCancel(); } finally { finish(); }
   };
-  if (signal?.aborted) { finish(); return { startAt, endAt, finishedAt, sources, done }; }
+  if (signal?.aborted) { finish(); return { startAt, endAt, finishedAt, sources, done, cancel }; }
   try {
     const voice = context.createBufferSource();
     voice.buffer = buffer;
@@ -44,5 +44,5 @@ export function scheduleAudioBuffer(context, buffer, { destination, earliestStar
     cancel();
     throw error;
   }
-  return { startAt, endAt, finishedAt, sources, done };
+  return { startAt, endAt, finishedAt, sources, done, cancel };
 }

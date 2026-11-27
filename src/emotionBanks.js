@@ -21,6 +21,10 @@ export function cueIdentity(cue) {
   return JSON.stringify([cue.speechId, cue.segmentId, cue.stage, cue.partId, cue.startAt, cue.endAt]);
 }
 
+function samePcmGroup(cue, other) {
+  return cue.streamStartAt !== undefined && cue.streamStartAt === other?.streamStartAt && cue.speechId === other.speechId;
+}
+
 // All paths are application assets. This loader never touches the standalone lab.
 export async function loadEmotionBundle({ base = '/animationBanks/witch/', fetcher = fetch, signal } = {}) {
   const read = async file => {
@@ -78,6 +82,11 @@ export class EmotionBankController {
     if (this.seen.has(id)) return false;
     this.seen.add(id);
     if (this.seen.size > 2048) this.seen.delete(this.seen.values().next().value);
+    const previous = this.cues.at(-1);
+    if (samePcmGroup(cue, previous) && previous.endAt === cue.startAt) {
+      previous.endAt = cue.endAt;
+      return true;
+    }
     this.cues.push({ ...cue, id }); this.cues.sort((a, b) => a.startAt - b.startAt);
     return true;
   }
@@ -123,8 +132,11 @@ export class EmotionBankController {
     this.lastAudioTime = time; this.clock += dt;
     let event = null;
     if (cue && cue.id !== this.activeCue?.id) {
-      this.select(cue.emotion, time); this.activeCue = cue;
-      event = { ...cue, emotion: this.emotion, bankId: BANK_MAPPING[this.emotion] };
+      if (!samePcmGroup(cue, this.activeCue)) {
+        this.select(cue.emotion, time);
+        event = { ...cue, emotion: this.emotion, bankId: BANK_MAPPING[this.emotion] };
+      }
+      this.activeCue = cue;
     }
     if (cue) { this.lastEnd = cue.endAt; this.reaction = null; }
     const nextStart = Math.min(Infinity, ...this.cues.filter(c => c.startAt > time).map(c => c.startAt));

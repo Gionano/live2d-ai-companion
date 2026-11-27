@@ -27,6 +27,7 @@ import { handleBrowserSelfieModal } from './browserSelfieModal.js';
 import { ConversationReadiness } from './conversationReadiness.js';
 import { ReplyParts } from './replyParts.js';
 import { scheduleAudioBuffer } from './audioClock.js';
+import { playPcmStream } from './pcmPlayback.js';
 import { getBrowserChat } from './browserChat.js';
 
 const isOverlay = new URLSearchParams(window.location.search).get('mode') === 'overlay';
@@ -386,6 +387,7 @@ const turnState = new TurnState();
 const activeAudioSources = new Set();
 const speechPlayback = new SpeechPlayback({
   playAudio: (chunks, emotion, options) => playSentenceAudio(chunks.map(b64ToUint8), emotion, options),
+  playPcm: playProgressiveAudio,
   onFinished: (speechId) => {
     proactiveSpeechActive = [...speechPlayback.speeches.values()].some(speech => speech.origin === 'proactive');
     if (ws && ws.readyState === WebSocket.OPEN) {
@@ -559,16 +561,44 @@ async function playDecodedAudio(buffer, emotion, { signal, speechId, pauseBefore
   try {
     if (signal?.aborted) return;
     playCursor = finishedAt;
-    scheduledEmotionEnd = Math.max(scheduledEmotionEnd, endAt);
-    window.dispatchEvent(new CustomEvent('waifu-speech-cue', {
-      detail: { speechId, segmentId, emotion, register, stage, partId, startAt, endAt, rhythm },
-    }));
+    publishSpeechCue({ speechId, segmentId, emotion, register, stage, partId, startAt, endAt, rhythm });
     await done;
   } catch (error) {
     cancelSpeechMotion(speechId);
     throw error;
   } finally {
     for (const source of sources) activeAudioSources.delete(source);
+  }
+}
+
+function publishSpeechCue(detail) {
+  scheduledEmotionEnd = Math.max(scheduledEmotionEnd, detail.endAt);
+  window.dispatchEvent(new CustomEvent('waifu-speech-cue', { detail }));
+}
+
+async function playProgressiveAudio(stream, emotion, { signal, speechId, segmentId, register, stage, partId,
+  ...options }) {
+  if (signal.aborted) return;
+  ensureAudio();
+  let streamStartAt;
+  let completed = false;
+  try {
+    await playPcmStream(audioCtx, stream, {
+      ...options, signal, destination: analyser, earliestStart: playCursor, decodeChunk: b64ToUint8,
+      onSchedule: (buffer, { startAt, endAt, finishedAt }) => {
+        playCursor = finishedAt;
+        if (!buffer) return;
+        streamStartAt ??= startAt;
+        publishSpeechCue({ speechId, segmentId, emotion, register, stage, partId, startAt, endAt,
+          streamStartAt, rhythm: analyzeSpeechRhythm(buffer) });
+      },
+    });
+    completed = !signal.aborted;
+  } finally {
+    if (!completed && streamStartAt !== undefined) {
+      playCursor = scheduledEmotionEnd = audioCtx.currentTime;
+      if (!signal.aborted) cancelSpeechMotion(speechId);
+    }
   }
 }
 
@@ -661,7 +691,8 @@ if (window.desktopBridge?.notifySelfieEvent) {
 function connectWS() {
   const chatView = typeof browserChat === 'undefined' ? null : browserChat;
   const wsProtocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
-  ws = new WebSocket(`${wsProtocol}//${location.host}/ws`);
+  const supportsPcm = Boolean(window.AudioContext || window.webkitAudioContext) && typeof ReadableStream === 'function';
+  ws = new WebSocket(`${wsProtocol}//${location.host}/ws${supportsPcm ? '?pcmPlayback=1' : ''}`);
   ws.addEventListener('open', () => {
     chatView?.setConnection(true);
     conversationReadiness.connected();
@@ -708,7 +739,7 @@ function connectWS() {
       }
       return;
     }
-    const speechEvent = ['speech_start', 'speech_end', 'stop_speech', 'audio_output', 'audio_end'].includes(msg.type);
+    const speechEvent = ['speech_start', 'speech_end', 'stop_speech', 'audio_start', 'audio_output', 'audio_end'].includes(msg.type);
     if (!speechEvent && !turnState.handle(msg)) return;
     switch (msg.type) {
       case 'conversation_state':
@@ -751,6 +782,7 @@ function connectWS() {
         break;
       case 'speech_end':
       case 'stop_speech':
+      case 'audio_start':
       case 'audio_output':
       case 'audio_end':
         if (msg.type === 'stop_speech') proactiveSpeechActive = false;

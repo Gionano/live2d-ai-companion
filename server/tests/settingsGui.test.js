@@ -231,6 +231,23 @@ const formField = (form, key, visible = true) => walk(form).find(item => ['input
 const elevenProfiles = { eleven: { adapter: 'elevenLabs', baseUrl: 'https://api.elevenlabs.io/v1', apiKeyEnv: 'ELEVENLABS_API_KEY' },
   sample: { adapter: 'fishAudio', baseUrl: 'wss://fish.example.invalid' } };
 
+test('early Fish playback defaults off and saves in both directions without replacing the format', async () => {
+  for (const saved of [undefined, true]) {
+    const initial = saved === undefined ? { format: 'wav' } : { format: 'wav', progressivePlayback: saved };
+    const page = await pageFixture(initial);
+    const form = voiceForm(page);
+    const input = formField(form, 'tts.progressivePlayback');
+    assert.equal(input.checked, saved === true);
+    input.checked = !input.checked;
+    form.fire('submit');
+    await settle();
+    const params = page.calls.find(call => call.path === '/slots/tts').body.slot.params;
+    assert.equal(params.progressivePlayback, saved !== true);
+    assert.equal(params.format, 'wav');
+  }
+  assert.equal(id['tts.progressivePlayback'], 'Putar audio lebih awal');
+});
+
 test('saving Drama 3 with a blank Fish voice preserves the model and selects the configured default', async () => {
   const page = await pageFixture({ voice: 'previous-fish-voice' }, 'en', { profiles: elevenProfiles });
   const form = voiceForm(page);

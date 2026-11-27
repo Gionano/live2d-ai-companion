@@ -228,6 +228,7 @@ test('ElevenLabs uses the existing speech buffer and sentence audio boundaries',
   } });
   const formats = []; let ends = 0;
   const chunks = await collect(generateSpeech('Halo sayang. Aku senang!', 'senang', { registry,
+    progressivePlayback: true,
     onAudioFormat: format => formats.push(format), onAudioEnd: () => { ends++; } }));
   assert.deepEqual(chunks, [AUDIO, AUDIO]); assert.deepEqual(formats, ['mp3', 'mp3']); assert.equal(ends, 2);
   assert.deepEqual(sent.map(request => request.text), ['[excited] Halo sayang.', '[excited] Aku senang!']);

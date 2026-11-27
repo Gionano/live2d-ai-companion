@@ -191,6 +191,7 @@ installSelfieImageRoutes(app, jobManager);
 // Protokol pesan:
 //   client -> server: { type:'audio_input', data:<base64>, mime, image?, durationMs }
 //   server -> client: { type:'user_said', text } | { type:'vision', text }
+//                     | { type:'audio_start', format, sampleRate, ...segment } (PCM only)
 //                     | { type:'audio_output', data, format } | { type:'audio_end' }
 //                     | { type:'amika_replied', text } | { type:'error', message }
 function extFromMime(mime) {
@@ -227,7 +228,7 @@ const visionMonitorPresence = new VisionMonitorPresence(active => {
 });
 // Pesan audio/avatar/selfie khusus companion — tidak perlu sampai ke Vision Monitor.
 const COMPANION_ONLY_TYPES = new Set([
-  'audio_output', 'audio_end', 'speech_start', 'speech_end', 'stop_speech', 'emotion', 'amika_replied', 'vision',
+  'audio_start', 'audio_output', 'audio_end', 'speech_start', 'speech_end', 'stop_speech', 'emotion', 'amika_replied', 'vision',
   'selfie_started', 'selfie_progress', 'selfie_ready', 'selfie_failed', 'selfie_cancelled',
 ]);
 
@@ -305,7 +306,9 @@ wss.on('connection', (socket, req) => {
   // Vision-monitor bridge konek dengan ws://host:8787/ws?role=monitor
   let isMonitor = false;
   try {
-    isMonitor = new URL(req.url, 'http://localhost').searchParams.get('role') === 'monitor';
+    const { searchParams } = new URL(req.url, 'http://localhost');
+    isMonitor = searchParams.get('role') === 'monitor';
+    socket.pcmPlayback = searchParams.get('pcmPlayback') === '1';
   } catch {
     // URL tidak valid -> anggap companion biasa
   }

@@ -335,6 +335,7 @@ export async function mountSettings({ document = window.document, api = createSe
       ttsFields.latency = field(fishBox, 'tts.latency', params.latency ?? defaults.latency, { options: [
         ['normal', t('tts.latencyNormal')], ['balanced', t('tts.latencyBalanced')], ['low', t('tts.latencyLow')],
       ] });
+      ttsFields.progressivePlayback = checkbox(fishBox, 'tts.progressivePlayback', params.progressivePlayback === true);
       ttsFields.speed = field(fishBox, 'tts.speed', params.prosody?.speed ?? defaults.prosody.speed, { type: 'number', min: 0.5, max: 2, step: 'any' });
       ttsFields.volume = field(fishBox, 'tts.volume', params.prosody?.volume ?? defaults.prosody.volume, { type: 'number', min: -20, max: 20, step: 'any' });
       const expressionBox = details(form, 'tts.expression');

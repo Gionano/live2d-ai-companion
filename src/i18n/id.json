@@ -166,6 +166,7 @@
   "tts.latencyNormal": "Normal",
   "tts.latencyBalanced": "Seimbang",
   "tts.latencyLow": "Rendah",
+  "tts.progressivePlayback": "Putar audio lebih awal",
   "tts.speed": "Kecepatan bicara (1 = normal)",
   "tts.volume": "Penyesuaian volume (dB)",
   "tts.expression": "Emosi dan ekspresi kalimat",

@@ -51,13 +51,14 @@ test('TTS settings survive effective serialization, persistence and registry rel
   const registry = new ProviderRegistry({ config: service.config(), secretResolver: service.resolver() });
   service.attach(registry);
   assert.deepEqual(service.effective().settings.slots.tts.params, params);
-  const replacement = { ...params, topP: 0.41, prosody: { speed: 1.01, volume: 0.5 },
+  const replacement = { ...params, progressivePlayback: true, topP: 0.41, prosody: { speed: 1.01, volume: 0.5 },
     expression: { ...params.expression, selection: 'mapped' }, speechStyle: { enabled: false } };
   service.putSlot('tts', { version: 0, slot: slot(replacement) });
   assert.deepEqual(service.effective().settings.slots.tts.params, replacement);
   assert.deepEqual(service.export().slots.tts.params, replacement);
   assert.deepEqual(registry.getTts().params, replacement);
   assert.deepEqual(new SettingsService(options).config().slots.tts.params, replacement);
+  invalid({ progressivePlayback: 'true' });
 });
 
 test('TTS settings accept bracket strings, arrays and explicit empty emotion maps', () => {

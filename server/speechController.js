@@ -132,14 +132,14 @@ export class SpeechController {
   }
 
   play({ text, emotion = 'sayang', speechEmotion, recipients = null, produce = null, deferred = false,
-    turnId = null, origin = 'conversation', signal = null, memoryContext = null }) {
+    turnId = null, origin = 'conversation', signal = null, memoryContext = null, progressivePlayback = false }) {
     return new Promise((resolve) => {
       if (signal?.aborted) {
         resolve({ ok: false, speechId: null, turnId, reason: 'cancelled' });
         return;
       }
       const item = { text, emotion, speechEmotion: normalizeSpeechEmotion(speechEmotion),
-        recipients, produce, deferred, turnId, origin, resolve,
+        recipients, produce, deferred, turnId, origin, resolve, progressivePlayback,
         memoryContext: memoryContext ? Object.freeze({ ...memoryContext }) : null };
       const onAbort = () => {
         const queuedIndex = this.queue.indexOf(item);
@@ -234,20 +234,27 @@ export class SpeechController {
       try {
         if (this.isVoiceConfigured()) {
           let format = 'mp3';
+          let sampleRate;
+          let startedGroup = false;
           for await (const chunk of this.generateSpeech(text, emotion, { signal: speech.controller.signal,
-            speechEmotion,
-            sentenceIndex: index, onAudioFormat: value => {
+            speechEmotion, progressivePlayback: item.progressivePlayback,
+            sentenceIndex: index, onAudioFormat: (value, rate) => {
               format = value;
+              sampleRate = rate;
               pendingAudio = true;
               if (!speech.ended) this.armSpeechTimeout(speech);
             },
             onAudioEnd: () => {
-              endedRequest = true; pendingAudio = false;
+              endedRequest = true; pendingAudio = false; startedGroup = false;
               if (!speech.ended) this.emit(speech, { type: 'audio_end', emotion, ...metadata });
               metadata.pauseBeforeMs = 0;
             } })) {
             if (speech.ended) break;
             if (!chunk.length) continue;
+            if (!startedGroup && format === 'pcm' && Number.isSafeInteger(sampleRate)) {
+              this.emit(speech, { type: 'audio_start', format, sampleRate, emotion, ...metadata });
+              startedGroup = true;
+            }
             speech.hasAudio = true;
             if (!countedAudio) {
               countedAudio = true;

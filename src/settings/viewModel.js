@@ -149,8 +149,10 @@ export function makeTtsParams(fields, previous = {}) {
   const allowList = String(fields.inlineAllowList || '').split(',').map(value => value.trim()).filter(Boolean);
   if (allowList.length > 32 || allowList.some(value => value.length > 80 || !/^[a-z][a-z0-9 _-]*$/.test(value))) invalid();
   for (const key of ['mergeEnabled', 'inlineEnabled', 'speechStyleEnabled', 'debug']) if (typeof fields[key] !== 'boolean') invalid();
+  if (fields.progressivePlayback !== undefined && typeof fields.progressivePlayback !== 'boolean') invalid();
   return {
     topP, latency: fields.latency,
+    ...(fields.progressivePlayback !== undefined && { progressivePlayback: fields.progressivePlayback }),
     prosody: { ...previous.prosody, speed: numeric('speed', 0.5, 2), volume: numeric('volume', -20, 20) },
     expression: { ...previous.expression, selection, emotionTagMap, tagPlacement: fields.tagPlacement,
       earlyFirstSentence, segmentPauseMs, sentencePauseMs,

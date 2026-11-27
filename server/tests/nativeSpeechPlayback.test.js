@@ -21,6 +21,82 @@ function speechHarness(t, generate, options = {}) {
   return { controller, socket, events };
 }
 
+async function playFixtureReply(h, registry, origin, afterFirstSentence = () => {}) {
+  const turn = h.controller.beginTurn(h.socket, { origin });
+  const result = await playConversationReply({ controller: h.controller, socket: h.socket, registry, origin, turnId: turn.turnId,
+    generate: async function* () {
+      yield { type: 'sentence', text: 'Aku di sini.', emotion: 'sayang', speechEmotion: 'compassionate',
+        segmentId: 'deep:0', stage: 'deep', partId: 'deep', register: 'intimate', pauseBeforeMs: 100, pauseAfterMs: 200 };
+      afterFirstSentence();
+      yield { type: 'sentence', text: 'Sudah tenang.', emotion: 'netral', segmentId: 'deep:1' };
+    },
+  });
+  h.controller.completeTurn(h.socket, turn.turnId);
+  h.controller.acknowledge(h.socket, result.speechId);
+  return result;
+}
+
+test('opted-in Fish replies send PCM with the avatar cue before each synthesis group', async t => {
+  const { adapter, state } = await fixture(t, fish, { adapterOptions: {
+    params: { format: 'wav', progressivePlayback: true },
+  } });
+  adapter.profile.adapter = fish.id;
+  const registry = { getSlotStatus: () => ({ available: true }), getTts: () => adapter };
+  const h = speechHarness(t, (text, emotion, options) => generateSpeech(text, emotion, { ...options, registry }));
+  h.socket.pcmPlayback = true;
+
+  await playFixtureReply(h, registry, 'conversation', () => { adapter.params.progressivePlayback = false; });
+  const audio = h.events.filter(event => event.type.startsWith('audio_'));
+  assert.deepEqual(audio.map(event => event.type), [
+    'audio_start', 'audio_output', 'audio_output', 'audio_end', 'audio_start', 'audio_output', 'audio_output', 'audio_end',
+  ]);
+  const { turnId, speechId, ...first } = audio[0];
+  assert.ok(turnId && speechId);
+  assert.deepEqual(first, { type: 'audio_start', format: 'pcm', sampleRate: 44100, emotion: 'sayang',
+    segmentId: 'deep:0', register: 'intimate', stage: 'deep', partId: 'deep', pauseBeforeMs: 100, pauseAfterMs: 200 });
+  assert.equal(audio[4].emotion, 'netral');
+  assert.equal(audio[4].segmentId, 'deep:1');
+  assert.deepEqual(textFrames(state), ['[compassionate] Aku di sini.', '[calm] [warm] Sudah tenang.']);
+  assert.deepEqual(state.frames.filter(frame => frame.event === 'start')
+    .map(({ request }) => [request.format, request.sample_rate]), [['pcm', 44100], ['pcm', 44100]]);
+
+  h.events.length = 0;
+  await playFixtureReply(h, registry, 'conversation');
+  assert.equal(h.events.some(event => event.type === 'audio_start'), false);
+  assert.equal(h.events.find(event => event.type === 'audio_output').format, 'wav');
+
+  adapter.params.progressivePlayback = true;
+  h.events.length = 0;
+  await playFixtureReply(h, registry, 'proactive');
+  assert.equal(h.events.find(event => event.type === 'audio_start').format, 'pcm');
+
+  h.socket.pcmPlayback = false;
+  h.events.length = 0;
+  await playFixtureReply(h, registry, 'conversation');
+  assert.equal(h.events.some(event => event.type === 'audio_start'), false);
+  assert.equal(h.events.find(event => event.type === 'audio_output').format, 'wav');
+
+  h.socket.pcmPlayback = true;
+  h.events.length = 0;
+  await h.controller.play({ text: 'Sudah selesai.', recipients: [h.socket], origin: 'selfie' });
+  assert.equal(h.events.some(event => event.type === 'audio_start'), false);
+  assert.equal(h.events.find(event => event.type === 'audio_output').format, 'wav');
+});
+
+test('a failed PCM synthesis closes the group once and reports failure without replay', async t => {
+  const { adapter, state } = await fixture(t, fish, { mode: 'partial' });
+  const registry = { getSlotStatus: () => ({ available: true }), getTts: () => adapter };
+  const h = speechHarness(t, (text, emotion, options) => generateSpeech(text, emotion, { ...options, registry }));
+  const result = await h.controller.play({ progressivePlayback: true, produce: async ({ say }) => {
+    await say('Aku di sini.', 'sayang');
+  } });
+  assert.equal(result.ok, false);
+  assert.equal(state.attempts, 1);
+  assert.deepEqual(h.events.filter(event => event.type.startsWith('audio_')).map(event => event.type),
+    ['audio_start', 'audio_output', 'audio_end']);
+  assert.equal(h.events.find(event => event.type === 'speech_end').ok, false);
+});
+
 test('native play sends Fish prefixes and keeps caption and avatar events unchanged', async t => {
   const { adapter, state } = await fixture(t, fish, { adapterOptions: {
     params: { expression: { mergeShortSentences: { enabled: false } } },

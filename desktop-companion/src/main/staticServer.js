@@ -136,8 +136,19 @@ export async function startProductionStaticServer(staticRootDir, { backendUrl = 
         method: 'GET',
         headers: getProxyHeaders(req, backendHost, backendPort, true),
       });
+      const cancelUpgrade = () => proxySocket.destroy();
+      socket.on('error', () => socket.destroy());
+      socket.once('close', cancelUpgrade);
 
       proxySocket.on('upgrade', (proxyRes, remoteSocket, remoteHead) => {
+        socket.off('close', cancelUpgrade);
+        remoteSocket.on('error', () => remoteSocket.destroy());
+        if (socket.destroyed) {
+          remoteSocket.destroy();
+          return;
+        }
+        socket.once('close', () => remoteSocket.destroy());
+        remoteSocket.once('close', () => socket.destroy());
         let rawHeaders = `HTTP/1.1 101 Switching Protocols\r\n`;
         for (const [k, v] of Object.entries(proxyRes.headers)) {
           if (Array.isArray(v)) {

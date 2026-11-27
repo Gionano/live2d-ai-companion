@@ -13,7 +13,7 @@ export const FLAGS = ['supportsImages', 'supportsStt', 'supportsVerboseStt', 'su
 export const CAPABILITIES = ['llm', 'images', 'jsonMode', 'stt', 'tts', 'embeddings'];
 export const DEFAULT_MEMORY_SETTINGS = Object.freeze({ managedEmbedding: true, embeddingDevice: 'auto' });
 export const PARAMS = ['temperature', 'maxTokens', 'json', 'language', 'prompt', 'voice', 'format', 'bodyExtras', 'omitParams',
-  'topP', 'latency', 'prosody', 'expression', 'inlineTags', 'speechStyle', 'debug', 'elevenLabs'];
+  'topP', 'latency', 'progressivePlayback', 'prosody', 'expression', 'inlineTags', 'speechStyle', 'debug', 'elevenLabs'];
 const TTS_EMOTIONS = [...new Set(['terkejut', 'marah', 'bingung', 'jengkel', 'malu', 'kesal', 'sedih', 'kagum',
   'sayang', 'jahil', 'penasaran', 'netral', 'senang', 'shy', 'neutral', ...FISH_EMOTION_NAMES])];
 const UNSAFE_KEYS = new Set(['__proto__', 'constructor', 'prototype', 'safety', 'moderation', 'selfiemoderation',
@@ -107,6 +107,7 @@ export function validateTtsParams(params) {
   if (params.topP !== undefined) { number(params.topP, 0, 1); if (params.topP === 0) invalid(); }
   if (params.format !== undefined && !['mp3', 'wav', 'pcm', 'opus'].includes(params.format)) invalid();
   if (params.latency !== undefined && !['normal', 'balanced', 'low'].includes(params.latency)) invalid();
+  if (params.progressivePlayback !== undefined && typeof params.progressivePlayback !== 'boolean') invalid();
   if (params.debug !== undefined && typeof params.debug !== 'boolean') invalid();
   if (params.prosody !== undefined) {
     object(params.prosody, ['speed', 'volume']);

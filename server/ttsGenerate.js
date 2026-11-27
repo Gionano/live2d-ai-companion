@@ -16,9 +16,8 @@ export function isSpeechConfigured({ registry = getProviderRegistry() } = {}) {
   return typeof voice === 'string' && Boolean(voice) && !voice.includes('<') && !voice.includes('ISI_DENGAN');
 }
 
-// The speech controller consumes the same MP3 buffers as before the migration.
 export async function* generateSpeech(text, emotion = 'netral', { signal, registry = getProviderRegistry(),
-  speechEmotion, sentenceIndex = 0, onSentence, onAudioFormat, onAudioEnd, ...overrides } = {}) {
+  speechEmotion, sentenceIndex = 0, onSentence, onAudioFormat, onAudioEnd, progressivePlayback = false, ...overrides } = {}) {
   throwIfAborted(signal, { slot: 'tts' });
   if (!registry.getSlotStatus('tts').available) return;
   const provider = registry.getTts();
@@ -31,8 +30,9 @@ export async function* generateSpeech(text, emotion = 'netral', { signal, regist
     onSentence?.(sentenceIndex);
     try {
       for await (const event of provider.stream({ ...overrides, text: sentence, emotion,
+        ...(progressivePlayback && { progressivePlayback }),
         ...(speechEmotion !== undefined && { speechEmotion }), signal, sentenceIndex })) {
-        onAudioFormat?.(event.format);
+        onAudioFormat?.(event.format, event.sampleRate);
         yield event.data;
       }
     } finally {
