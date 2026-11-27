@@ -818,7 +818,6 @@ wss.on('connection', (socket, req) => {
               ` | TTS first chunk: ${ms(tTtsStart, tFirstAudioOut)}ms` +
               ` | total first audio: ${ms(tPipe, tFirstAudioOut)}ms`);
           }
-          if (event.type === 'stage_error') console.warn('[conversation]', event.stage, 'stage failed');
         },
       });
       if (!isCurrent()) return;

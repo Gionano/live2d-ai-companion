@@ -98,16 +98,16 @@ the existing versioned Settings interface or ignored local configuration.
 Configuration export never includes stored dialogue or facts. The existing
 Groq vision router remains independent of both memory roles.
 
-Each reply retrieves once and shares the result between surface and deep
-generation. Keyword BM25 and normalized-vector cosine rankings are combined by
+Each reply retrieves memory once for the chat model. Keyword BM25 and
+normalized-vector cosine rankings are combined by
 Reciprocal Rank Fusion. Semantic matches must reach 0.5 similarity. Short recall
 follow-ups can anchor on recent substantive user messages. Assistant guesses
 cannot supply that anchor, and dialogue already present in the trimmed history
 is excluded from duplicate recall.
 
-The surface stage has a 2,000-character memory budget; the deeper stage has
-3,600 characters. Roughly half is reserved for original dialogue. Complete
-evidence packets are included or skipped; quotes are not shortened to fit.
+The chat memory budget is 3,600 characters, with roughly half reserved for
+original dialogue. The system includes evidence packets only when the complete
+quote fits.
 Existing short-term conversation limits remain unchanged.
 
 Query embedding has a 300 ms deadline and no reply-path retries. Retrieval
@@ -124,8 +124,7 @@ The backend finalizes a dialogue event after successful audio playback
 acknowledgment, including scheduled sentence pauses. It records the sentences
 actually delivered to TTS, rather than incomplete streamed display text.
 Interrupted speech, failed synthesis, playback timeouts, and unconfirmed or
-text-only playback do not become original speech evidence. A completed surface
-response surviving a deep-stage failure remains eligible.
+text-only playback do not become original speech evidence.
 
 Proactive and spoken visual commentary are stored as assistant-only events.
 Private reflection plans, router decisions, passive frame descriptions, raw

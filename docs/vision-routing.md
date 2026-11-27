@@ -1,7 +1,7 @@
 # Conversation and vision routing
 
 The backend routes each admitted message after typing or STT and PAP detection,
-before explicit visual analysis and the surface/deep spoken stages. Ordinary
+before explicit visual analysis and reply generation. Ordinary
 conversation stays in conversation: saying **ini**, mentioning a camera, or
 having a camera enabled does not request an inspection.
 

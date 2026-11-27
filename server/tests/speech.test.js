@@ -222,7 +222,7 @@ test('fuller queued speech gets a bounded playback budget after generation finis
   assert.equal(h.controller.activeSpeech, null);
 });
 
-test('a buffered repeated opening reports private progress without restarting speech or timing out', async t => {
+test('a slow streamed reply stays in one speech and one chat part', async t => {
   const clock = fakeTimers(t);
   const gates = [deferred(), deferred(), deferred(), deferred()];
   const h = harness(async function* () { yield Buffer.from('audio'); }, { safetyTimeoutMs: 45 });
@@ -230,11 +230,7 @@ test('a buffered repeated opening reports private progress without restarting sp
   const registry = {
     getSlotStatus: () => ({ available: true }), getTts: () => ({ params: {} }),
     getLlm: role => ({ async *stream() {
-      if (role === 'surface') {
-        yield { type: 'text', delta: JSON.stringify({ status: 'ok', mode: 'say+think',
-          segments: [{ emotion: 'netral', text: 'Aku dengar.' }] }) };
-        return;
-      }
+      assert.equal(role, 'llm');
       yield { type: 'text', delta: '{"segments":[{"emotion":"sayang","text":"Aku' };
       const chunks = [' dengar.', ' Kamu', ' bisa cerita dulu.', '"}]}'];
       for (let index = 0; index < gates.length; index++) {
@@ -258,9 +254,9 @@ test('a buffered repeated opening reports private progress without restarting sp
   assert.equal(result.text, 'Aku dengar. Kamu bisa cerita dulu.');
   assert.equal(h.events.filter(event => event.type === 'speech_start').length, 1);
   assert.equal(h.events.filter(event => event.type === 'audio_output').length, 2);
-  assert.equal(h.events.some(event => ['generation_progress', 'opening_suppressed', 'turn_cancelled'].includes(event.type)), false);
+  assert.equal(h.events.some(event => event.type === 'turn_cancelled'), false);
   assert.deepEqual(h.events.filter(event => event.type === 'reply_part' && event.status === 'done').map(event => event.text),
-    ['Aku dengar.', 'Kamu bisa cerita dulu.']);
+    ['Aku dengar. Kamu bisa cerita dulu.']);
   assert.equal(h.controller.acknowledge(h.socket, result.speechId), true);
 });
 

@@ -169,7 +169,6 @@ test('ordinary deep reflection waits for final playback acknowledgment, then spe
   assert.equal(activeEvents.find(event => event.type === 'audio_end').pauseAfterMs, 200);
   assert.deepEqual(h.histories.get(h.socket).map(message => message.role), ['user', 'user', 'assistant', 'assistant']);
   assert.equal(h.generated[0].userMessage, null);
-  assert.equal(h.generated[0].options.skipSurface, true);
   assert.equal(h.histories.get(h.socket).some(message => message.content.includes('Continue our shared topic')), false);
 });
 
@@ -360,13 +359,14 @@ for (const phase of ['decision', 'playback']) {
   });
 }
 
-test('real coordinator, reflection and speech pipeline preserve staged tones and one assistant history entry', async t => {
+test('a configured quick reaction still yields one chat reply with its own sentence tones', async t => {
   const h = harness(t, {
     realConversationPayloads: {
       surface: { status: 'ok', mode: 'say+think', segments: [
         { register: 'casual', emotion: 'netral', speechEmotion: 'calm', text: 'Aku dengar.' },
       ] },
       llm: { segments: [
+        { register: 'casual', emotion: 'netral', speechEmotion: 'calm', text: 'Istirahat dulu.' },
         { register: 'intimate', emotion: 'sayang', speechEmotion: 'compassionate', text: 'Pekerjaan itu bisa menunggu.' },
       ], reflectionRequest: 'Find a gentle continuation.' },
     },
@@ -374,12 +374,12 @@ test('real coordinator, reflection and speech pipeline preserve staged tones and
       hint: 'PRIVATE: do not demand another answer.', plan: ['Allow the listener to rest.'] }],
   });
   const result = await h.ordinary('Aku capek sekali.');
-  assert.deepEqual(h.modelRequests.map(request => request.role), ['surface', 'llm']);
+  assert.deepEqual(h.modelRequests.map(request => request.role), ['llm']);
   assert.equal(h.requests.length, 0);
-  assert.equal(result.text, 'Aku dengar. Pekerjaan itu bisa menunggu.');
+  assert.equal(result.text, 'Istirahat dulu. Pekerjaan itu bisa menunggu.');
   assert.equal(h.histories.get(h.socket).filter(message => message.role === 'assistant').length, 1);
   const parts = h.events.filter(event => event.type === 'reply_part');
-  assert.deepEqual(parts.filter(event => event.status === 'done').map(event => event.stage), ['surface', 'deep']);
+  assert.deepEqual(parts.filter(event => event.status === 'done').map(event => event.text), [result.text]);
   assert.equal(new Set(parts.map(event => event.speechId)).size, 1);
   assert.equal(new Set(parts.map(event => event.turnId)).size, 1);
   const audioEnds = h.events.filter(event => event.type === 'audio_end');
@@ -387,7 +387,7 @@ test('real coordinator, reflection and speech pipeline preserve staged tones and
   assert.ok(audioEnds.every(event => event.pauseAfterMs === 200));
   assert.equal(h.controller.acknowledge(h.socket, result.speechId), true);
   assert.equal((await h.scheduler.check()).action, 'SPEAK');
-  assert.deepEqual(h.modelRequests.map(request => request.role), ['surface', 'llm', 'llm']);
+  assert.deepEqual(h.modelRequests.map(request => request.role), ['llm', 'llm']);
   assert.equal(h.generated[0].userMessage, null);
   assert.match(h.modelRequests.at(-1).messages[0].content, /PRIVATE: do not demand another answer/);
   assert.doesNotMatch(JSON.stringify(h.histories.get(h.socket)), /PRIVATE|Add a relevant observation|Find a gentle continuation/);
@@ -426,7 +426,7 @@ test('quiet delay routes a fresh single-question invitation through both model r
 });
 
 test('post-reply reflection uses a useful unfinished contribution without imposing a question', async t => {
-  const payloads = { surface: { status: 'ok', mode: 'think', segments: [] }, llm: {
+  const payloads = { llm: {
     segments: [{ register: 'casual', emotion: 'netral', speechEmotion: 'calm', text: 'Pengaturan dapat kamu simpan.' }],
     reflectionRequest: 'Explain where to save the setting if helpful.',
   } };

@@ -6,18 +6,17 @@ import { recallConversation, renderConversationMemory } from '../conversationMem
 
 const collect = async iterable => { const result = []; for await (const event of iterable) result.push(event); return result; };
 
-function registryFor({ mode = 'say+think' } = {}) {
+function registryFor() {
   const requests = [];
   return { requests, getSlotStatus: () => ({ available: true }), getTts: () => ({ params: {} }),
     getLlm: role => ({ async *stream(request) {
       requests.push({ role, ...request });
-      const text = role === 'surface' ? 'Hikari, ya?' : 'Kamu pernah bilang suka Hikari.';
-      yield { type: 'text', delta: JSON.stringify({ ...(role === 'surface' && { mode, status: 'ok' }),
-        segments: [{ text, emotion: 'netral', register: 'casual' }] }) };
+      yield { type: 'text', delta: JSON.stringify({
+        segments: [{ text: 'Kamu pernah bilang suka Hikari.', emotion: 'netral', register: 'casual' }] }) };
     } }) };
 }
 
-test('surface and deep retrieve once and render the same evidence at their distinct budgets', async () => {
+test('a conversation reply retrieves and renders memory once for the chat model', async () => {
   const requests = [];
   const renders = [];
   const bundle = Object.freeze({ facts: ['quote-backed fixture'], generation: 1 });
@@ -29,8 +28,9 @@ test('surface and deep retrieve once and render the same evidence at their disti
   assert.equal(requests.length, 1);
   assert.equal(requests[0].message, 'Masih ingat favoritku?');
   assert.deepEqual(requests[0].history, history);
-  assert.deepEqual(renders.map(item => item.budget), [2000, 3600]);
+  assert.deepEqual(renders.map(item => item.budget), [3600]);
   assert.ok(renders.every(item => item.value === bundle));
+  assert.deepEqual(registry.requests.map(request => request.role), ['llm']);
   assert.ok(registry.requests.every(request => request.messages[0].content.includes('Aku suka Hikari.')));
 });
 
@@ -39,7 +39,7 @@ test('a retrieval begun during routing is reused without a second memory operati
   const memory = { retrieve() { assert.fail('Must reuse the earlier retrieval'); }, render: () => 'Reused evidence.' };
   const registry = registryFor();
   await collect(generateConversationReply([], 'Favoritku?', null, { registry, memory, memoryBundle: Promise.resolve(bundle) }));
-  assert.equal(registry.requests.length, 2);
+  assert.equal(registry.requests.length, 1);
 });
 
 test('proactive retrieval uses recent user context without its internal instruction becoming a query', async () => {
@@ -47,7 +47,7 @@ test('proactive retrieval uses recent user context without its internal instruct
   const history = [{ role: 'user', content: 'Aku suka Hikari.' }, { role: 'assistant', content: 'Hikari itu menarik.' }];
   const memory = { retrieve: async (message, options) => { queries.push({ message, history: options.history }); return {}; }, render: () => '' };
   const registry = registryFor();
-  await collect(generateConversationReply(history, null, null, { registry, memory, skipSurface: true,
+  await collect(generateConversationReply(history, null, null, { registry, memory,
     internalInstruction: 'PRIVATE REFLECTION DIRECTION' }));
   assert.equal(queries.length, 1);
   assert.equal(queries[0].message, null);
@@ -56,10 +56,10 @@ test('proactive retrieval uses recent user context without its internal instruct
 });
 
 test('memory failure does not block a healthy reply or expose storage errors', async () => {
-  const registry = registryFor({ mode: 'say' });
+  const registry = registryFor();
   const memory = { retrieve() { throw new Error('private storage detail'); }, render() { assert.fail(); } };
   const events = await collect(generateConversationReply([], 'Halo.', null, { registry, memory }));
-  assert.equal(events.find(event => event.type === 'conversation_done').text, 'Hikari, ya?');
+  assert.equal(events.find(event => event.type === 'conversation_done').text, 'Kamu pernah bilang suka Hikari.');
   assert.doesNotMatch(JSON.stringify(events), /private storage/);
 });
 

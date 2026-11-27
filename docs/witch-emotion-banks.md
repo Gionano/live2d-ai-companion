@@ -27,7 +27,7 @@ is `[happy]`.
 
 ## Playback and movement
 
-Ordinary replies, surface/deep stages, proactive speech, and visual commentary
+Ordinary replies, proactive speech, and visual commentary
 use the existing decoded sentence audio events. Each cue carries speech,
 segment, stage, part, and audio start/end metadata. A bank face is selected when
 playback reaches `startAt`; receiving text or audio packets does not trigger it.

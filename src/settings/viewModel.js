@@ -6,7 +6,7 @@ export { validateBaseUrl };
 export { DEFAULT_TTS_PARAMS };
 export { DEFAULT_ELEVENLABS_PARAMS, ELEVENLABS_MODELS };
 export { FISH_EMOTION_GROUPS, FISH_EMOTION_TAGS };
-export const SLOT_LABELS = { llm: 'slot.llm', surface: 'slot.surface', reflection: 'slot.reflection', router: 'slot.router', vision: 'slot.vision', stt: 'slot.stt', tts: 'slot.tts', planner: 'slot.planner', visionFilter: 'slot.visionFilter', memoryWriter: 'slot.memoryWriter', memoryEmbedding: 'slot.memoryEmbedding' };
+export const SLOT_LABELS = { llm: 'slot.llm', reflection: 'slot.reflection', router: 'slot.router', vision: 'slot.vision', stt: 'slot.stt', tts: 'slot.tts', planner: 'slot.planner', visionFilter: 'slot.visionFilter', memoryWriter: 'slot.memoryWriter', memoryEmbedding: 'slot.memoryEmbedding' };
 export const TAB_LABELS = { chat: 'tab.chat', voice: 'tab.voice', vision: 'tab.vision', images: 'tab.images', memory: 'tab.memory', connections: 'tab.connections', language: 'tab.language', status: 'tab.status', privacy: 'tab.privacy', diagnostics: 'tab.diagnostics' };
 export const ERROR_KEYS = { CONFLICT: 'error.conflict', ORIGIN_CHANGE: 'error.origin', IN_USE: 'error.inUse',
   FORBIDDEN: 'error.forbidden', AUTH: 'error.auth', RATE_LIMIT: 'error.rate', TIMEOUT: 'error.timeout',
@@ -179,12 +179,12 @@ export function updateEmotionSelection(map, emotion, first, second) {
 }
 export function privacyFlows(settings) {
   return [['privacy.microphone', 'stt', '#mic-status'], ['privacy.chat', 'llm', '#chat-form'],
-    ['privacy.reaction', 'surface', '#chat-form'], ['privacy.reflection', 'reflection', '#chat-form'],
+    ['privacy.reflection', 'reflection', '#chat-form'],
     ['privacy.routing', 'router', '#chat-form'],
     ['privacy.memoryWriter', 'memoryWriter', '?settings=1'], ['privacy.memoryEmbedding', 'memoryEmbedding', '?settings=1'],
     ['privacy.frames', 'vision', '#screen-share-btn'], ['privacy.spoken', 'tts', '#mic-status']].map(([label, slot, toggle]) => {
     const current = settings.slots?.[slot];
-    const assignment = current?.followLlm || current === undefined && ['surface', 'reflection', 'memoryWriter'].includes(slot)
+    const assignment = current?.followLlm || current === undefined && ['reflection', 'memoryWriter'].includes(slot)
       ? settings.slots?.llm : current;
     return { label, origin: profileOrigin(settings.profiles?.[assignment?.profile] || {}), toggle };
   });

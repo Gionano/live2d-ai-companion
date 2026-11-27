@@ -471,7 +471,7 @@ test('settings default to chat and keep role editors on their feature pages', as
   const roles = () => page.nodes().filter(item => item.tagName === 'form' && item.attributes['data-slot'])
     .map(item => item.attributes['data-slot']);
   assert.equal(page.nodes().find(item => item.attributes['data-settings-tab'] === 'chat').attributes['aria-selected'], 'true');
-  assert.deepEqual(roles(), ['llm', 'surface', 'reflection', 'router', 'planner']);
+  assert.deepEqual(roles(), ['llm', 'reflection', 'router', 'planner']);
   await page.navigate('voice');
   assert.deepEqual(roles(), ['tts', 'stt']);
   await page.navigate('vision');
@@ -516,8 +516,8 @@ test('saving one voice form keeps the sibling hearing draft and DOM intact', asy
 });
 
 test('follow changes wait for Save and cancellation restores the saved assignment', async () => {
-  const page = await pageFixture(null, 'en', { slots: { surface: { followLlm: true } } });
-  let form = page.nodes().find(item => item.attributes['data-slot'] === 'surface');
+  const page = await pageFixture(null, 'en', { slots: { reflection: { followLlm: true } } });
+  let form = page.nodes().find(item => item.attributes['data-slot'] === 'reflection');
   const follow = formField(form, 'slot.follow', false);
   assert.equal(follow.checked, true);
   assert.equal(formField(form, 'slot.model', false).disabled, true);
@@ -526,10 +526,10 @@ test('follow changes wait for Save and cancellation restores the saved assignmen
   formField(form, 'slot.model').value = 'independent-model';
   form.fire('submit'); await settle();
   assert.equal(page.calls.at(-1).body.slot.model, 'independent-model');
-  form = page.nodes().find(item => item.attributes['data-slot'] === 'surface');
+  form = page.nodes().find(item => item.attributes['data-slot'] === 'reflection');
   formField(form, 'slot.follow', false).checked = true; formField(form, 'slot.follow', false).fire('change'); await settle();
   walk(form).find(item => item.tagName === 'button' && item.textContent === en['action.cancelChanges']).fire('click'); await settle();
-  form = page.nodes().find(item => item.attributes['data-slot'] === 'surface');
+  form = page.nodes().find(item => item.attributes['data-slot'] === 'reflection');
   assert.equal(formField(form, 'slot.follow', false).checked, false);
   assert.equal(page.calls.length, 1);
   formField(form, 'slot.follow', false).checked = true; formField(form, 'slot.follow', false).fire('change');

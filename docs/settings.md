@@ -54,7 +54,8 @@ Profile IDs contain letters, digits, underscores or hyphens and are at most
 `anthropicNative`, `fishAudio`, `elevenLabs` and `localEmbedding`. A slot's model is a nonempty string of at most
 256 characters; template placeholders cannot be selected.
 
-Surface provides the quick reaction; `llm` supplies the deeper continuation.
+The `llm` slot generates each chat reply. Settings imports accept the legacy
+`surface` field for compatibility.
 The dedicated `router` defaults to Groq `openai/gpt-oss-20b` and does not follow
 Chat. It uses the existing slot settings/test/status interfaces and a hard
 five-second routing deadline. Missing router fields use the default; explicit

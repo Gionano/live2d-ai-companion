@@ -12,16 +12,14 @@ export async function playConversationReply({ controller, socket, turnId, histor
   const tts = socket.pcmPlayback && (registry ?? getProviderRegistry()).getTts?.();
   const progressivePlayback = tts?.profile?.adapter === 'fishAudio' && tts.params?.progressivePlayback === true;
   const result = await controller.play({ recipients: [socket], turnId, origin, memoryContext, progressivePlayback,
-    produce: async ({ say, emit, touch, signal }) => {
+    produce: async ({ say, emit, signal }) => {
       let chain = Promise.resolve();
       try {
         for await (const event of generate(history, userMessage, vision, { signal, registry, guidance,
-          internalInstruction, memory, memoryBundle,
-          skipSurface: origin === 'proactive', partIdPrefix: `${turnId}:` })) {
+          internalInstruction, memory, memoryBundle, partIdPrefix: `${turnId}:` })) {
           if (signal.aborted || !controller.isCurrentTurn(socket, turnId)) break;
           onEvent(event);
-          if (event.type === 'generation_progress') touch?.();
-          else if (event.type === 'reply_part') emit(event);
+          if (event.type === 'reply_part') emit(event);
           else if (event.type === 'delta') text += event.text;
           else if (event.type === 'emotion') emotion = event.emotion;
           else if (event.type === 'sentence') {

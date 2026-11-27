@@ -1,35 +1,20 @@
 # Conversation and idle behavior
 
-The companion combines quick reactions, deeper replies, private reflection and
-varied idle movement using this project's adult Amika personality, 魔女 model
-and Fish Audio.
+The companion combines streamed replies, private reflection and varied idle
+movement using this project's Amika personality, 魔女 model and Fish Audio.
 
-## Spoken stages
+## Conversation replies
 
-`surface` produces a short reaction and selects `say`, `say+think`, or `think`.
-Only greetings, acknowledgements and brief reflexive reactions finish with `say`.
-Substantive answers use `llm` for a deeper continuation, with the actual surface
-text supplied as context to avoid repeating it. Surface failure falls back to
-one deeper request; a deeper failure preserves a surface response already sent.
+The chat model generates one answer per user message. Text streams into one
+bubble and complete sentences go to TTS as they become available. Each reply
+has one turn ID, speech ID and sanitized assistant history entry.
 
-A streaming continuation guard checks the opening before it reaches chat and
-TTS. It recognizes repeated sentences, short greeting variants, and shared
-leading clauses with an added or omitted first-person pronoun. It keeps any new
-thought that follows the repeated clause and stops filtering at the first new
-thought. A wholly repeated continuation leaves just the surface response.
+The WebSocket uses `reply_part` events with the existing `deep` stage identifier
+to stream the reply, then sends `amika_replied` for subtitles and clients that
+render complete replies.
 
-The two stages stream into separate chat bubbles. They share one turn ID, speech
-ID and sanitized assistant history entry. HTTP chat retains its existing
-single-generation interface; companion WebSocket conversations use the coordinator.
-Legacy WebSocket consumers can continue reading the final `amika_replied` event.
-New `reply_part` events contain `stage`, `partId`, `status` (`start`, `delta`, `done`)
-and display text. New clients render these parts and suppress duplicate final text.
-
-In **Connections → Advanced**, **Respons cepat** selects `surface` and
-**Refleksi percakapan** selects `reflection`. Both follow Chat by default; their
-provider, model and credentials can be configured through the existing protected
-settings interface. A fast surface model improves responsiveness. Assigning the
-same large model to both stages can add latency and another model call.
+**Refleksi percakapan** selects the separate `reflection` model in advanced chat
+settings. It follows the Chat model by default.
 
 ## Sentence tone and timing
 
@@ -41,11 +26,11 @@ wording and tone choice; it is not sent as an unsupported Fish tag. Voice delive
 uses Fish's supported emotion tags and the configured voice.
 
 Tone is captured before synthesis and travels with the audio boundary. Avatar
-emotion and movement activate when playback starts, including for queued stages.
+emotion and movement activate when each segment starts playing.
 Text, tags and private instructions are kept separate; tags do not appear in chat.
 
 **Jeda setelah setiap kalimat (ms)** controls `tts.params.expression.sentencePauseMs`.
-The default is 200 ms, range 0–400. At segment and stage boundaries, the gap is the
+The default is 200 ms, range 0–400. At segment boundaries, the gap is the
 greater of the sentence and segment pause. Pauses use scheduled silent audio and
 the same clock as speech; final playback acknowledgment includes the final pause.
 Cancellation stops both voice and scheduled silence. Existing short-sentence
@@ -53,10 +38,10 @@ merging remains available when sentence pause is zero.
 
 ## Private reflection and quiet conversation
 
-Reflection runs when a deeper reply requests guidance, after its playback has
+Reflection runs when a reply requests guidance, after its playback has
 been acknowledged, or after 30 quiet seconds. It can select SKIP, provide a
 temporary hint, replace/clear an ongoing conversation plan, or supply a speaking
-cue. Hints are consumed only by the next deeper reply. Plans remain per conversation
+cue. The next reply consumes any pending hint. Plans remain per conversation
 until replaced, cleared, or disconnected. Neither enters the visible transcript
 or user-memory extraction. Reflection returns concise practical guidance, not a
 spoken analysis or inner monologue.
@@ -86,8 +71,8 @@ parent speech has finished. Only the most recently ready/active conversation may
 speak proactively. Passive vision inference does not block reflection; queued or
 active speech, input and actual visual commentary do. Visual context must remain valid.
 
-Both quiet and reflection follow-ups use `origin: proactive` and the deeper
-generator directly. At most two successfully played unanswered proactive turns
+Both quiet and reflection follow-ups use `origin: proactive` and the chat
+model. At most two successfully played unanswered proactive turns
 are allowed, followed by a wait for user input. SKIP ends that quiet interval's
 attempt. Repeated topics and obsolete decisions are discarded. Voice, typing or
 PTT cancels decisions, generation, queued audio, pauses and gestures immediately.

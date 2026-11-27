@@ -69,8 +69,8 @@ Chat streams ordered `segments`, each containing `emotion`, optional
 segment. Each synthesized sentence group snapshots its tone, segment identity and
 pause. Avatar expressions and gestures start with actual audio playback; Fish
 metadata remains private to synthesis. Sanitized segment text is concatenated
-into one assistant history entry. New clients display surface and deep stages
-as separate bubbles; legacy clients receive the combined final reply.
+into one assistant history entry. New clients stream the reply into one bubble.
+Legacy clients receive the completed reply.
 
 The quiet timer is armed once a connected client, configured chat/TTS providers
 and audio playback are ready. Browser playback needs its existing activation

@@ -282,7 +282,7 @@ export async function mountSettings({ document = window.document, api = createSe
     const form = el('form', undefined, { class: 'settings-card', autocomplete: 'off', 'data-slot': name }); parent.append(form);
     form.append(el('h3', t(SLOT_LABELS[name])));
     let follow;
-    if (['planner', 'visionFilter', 'surface', 'reflection', 'memoryWriter'].includes(name)) {
+    if (['planner', 'visionFilter', 'reflection', 'memoryWriter'].includes(name)) {
       follow = checkbox(form, 'slot.follow', current?.followLlm || (!current && effective.sources['slots.' + name] === 'default'));
     }
     const options = [['', t('slot.unassigned')], ...Object.entries(effective.settings.profiles)
@@ -492,7 +492,7 @@ export async function mountSettings({ document = window.document, api = createSe
         ...Object.fromEntries(Object.entries(timeouts).map(([name, input]) => [name, input.value])) }, previous || {});
       await change(async () => {
         await write('/slots/' + name, { slot });
-        if (name === 'llm') for (const advancedName of ['planner', 'visionFilter', 'surface', 'reflection', 'memoryWriter']) {
+        if (name === 'llm') for (const advancedName of ['planner', 'visionFilter', 'reflection', 'memoryWriter']) {
           if (!effective.settings.slots[advancedName] && effective.sources['slots.' + advancedName] === 'default') {
             await write('/slots/' + advancedName, { slot: { followLlm: true } });
           }
@@ -533,6 +533,7 @@ export async function mountSettings({ document = window.document, api = createSe
     parent.append(el('p', t('status.backend') + ': ' + status.backendName));
     parent.append(el('p', t('status.version') + ': ' + effective.version));
     for (const [name, value] of Object.entries(status.slots)) {
+      if (!Object.hasOwn(SLOT_LABELS, name)) continue;
       const item = el('section', undefined, { class: 'settings-card' }); parent.append(item);
       item.append(el('h3', t(SLOT_LABELS[name])), el('p', t(value.available ? 'status.ready' : 'status.unavailable')));
       if (value.reason) item.append(el('p', t('status.reason', { reason: value.reason })));
@@ -644,7 +645,7 @@ export async function mountSettings({ document = window.document, api = createSe
     else if (tab === 'connections') providers(content);
     else if (['chat', 'voice', 'vision'].includes(tab)) {
       const main = { chat: ['llm'], voice: ['tts', 'stt'], vision: ['vision'] };
-      const roles = { chat: ['surface', 'reflection', 'router', 'planner'], voice: [], vision: ['visionFilter'] };
+      const roles = { chat: ['reflection', 'router', 'planner'], voice: [], vision: ['visionFilter'] };
       for (const name of main[tab]) slotEditor(content, name);
       if (roles[tab].length) {
         const advanced = details(content, 'slot.advanced');
